@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SMC Scanner — Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0a0c0f;--bg2:#111318;--bg3:#181c23;--border:#1e2430;--border2:#2a3142;--text:#e2e8f0;--muted:#64748b;--dim:#334155;--bull:#22c55e;--bull-dim:#14532d;--bear:#ef4444;--bear-dim:#7f1d1d;--warn:#f59e0b;--warn-dim:#78350f;--blue:#3b82f6;--blue-dim:#1e3a5f;--purple:#a855f7;--cyan:#06b6d4;--mono:'Space Mono',monospace;--sans:'DM Sans',sans-serif;}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);min-height:100vh;overflow-x:hidden;}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(var(--border) 1px,transparent 1px),linear-gradient(90deg,var(--border) 1px,transparent 1px);background-size:40px 40px;opacity:.25;pointer-events:none;z-index:0;}
+.app{position:relative;z-index:1;max-width:1500px;margin:0 auto;padding:0 24px 40px;}
+
+header{display:flex;align-items:center;justify-content:space-between;padding:18px 0 14px;border-bottom:1px solid var(--border);margin-bottom:20px;}
+.logo{display:flex;align-items:center;gap:12px;}
+.logo-icon{width:34px;height:34px;background:var(--blue);border-radius:8px;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:13px;font-weight:700;color:#fff;}
+.logo-text{font-family:var(--mono);font-size:13px;letter-spacing:.1em;}
+.logo-text span{color:var(--muted);}
+.header-right{display:flex;align-items:center;gap:12px;}
+.live-badge{display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:11px;color:var(--bull);letter-spacing:.08em;}
+.live-dot{width:7px;height:7px;border-radius:50%;background:var(--bull);animation:pulse 1.8s ease-in-out infinite;}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(.8)}}
+.scan-btn{background:var(--blue);color:#fff;border:none;padding:8px 18px;border-radius:6px;font-family:var(--mono);font-size:12px;cursor:pointer;letter-spacing:.05em;transition:all .2s;}
+.scan-btn:hover{background:#2563eb;transform:translateY(-1px);}
+.scan-btn:disabled{opacity:.5;cursor:not-allowed;transform:none;}
+.scan-btn.scanning{animation:scanpulse 1s ease-in-out infinite;}
+@keyframes scanpulse{0%,100%{opacity:1}50%{opacity:.6}}
+.key-btn{background:transparent;border:1px solid var(--border2);color:var(--muted);padding:6px 12px;border-radius:6px;font-family:var(--mono);font-size:11px;cursor:pointer;transition:all .15s;}
+.key-btn:hover{border-color:var(--blue);color:var(--blue);}
+
+.stats-bar{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:20px;}
+.stat-card{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:3px;}
+.stat-label{font-size:9px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;font-family:var(--mono);}
+.stat-value{font-size:22px;font-weight:500;font-family:var(--mono);}
+.stat-value.bull{color:var(--bull);}.stat-value.bear{color:var(--bear);}.stat-value.warn{color:var(--warn);}.stat-value.blue{color:var(--blue);}.stat-value.high{color:#22c55e;}.stat-value.med{color:#f59e0b;}
+
+.filters{display:flex;gap:7px;margin-bottom:18px;flex-wrap:wrap;align-items:center;}
+.filter-label{font-size:10px;color:var(--muted);font-family:var(--mono);margin-right:2px;}
+.filter-btn{background:var(--bg2);border:1px solid var(--border);color:var(--muted);padding:5px 11px;border-radius:5px;font-size:11px;cursor:pointer;font-family:var(--mono);transition:all .15s;letter-spacing:.04em;}
+.filter-btn:hover,.filter-btn.active{border-color:var(--blue);color:var(--blue);background:var(--blue-dim);}
+.filter-btn.all.active{border-color:var(--text);color:var(--text);background:var(--bg3);}
+.tf-selector{display:flex;gap:5px;margin-left:auto;}
+.tf-btn{background:var(--bg3);border:1px solid var(--border);color:var(--muted);padding:5px 10px;border-radius:5px;font-size:11px;cursor:pointer;font-family:var(--mono);transition:all .15s;}
+.tf-btn.active{border-color:var(--cyan);color:var(--cyan);background:rgba(6,182,212,.1);}
+
+.columns-wrap{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+.col-header{display:flex;align-items:center;gap:8px;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--border);}
+.col-dot{width:9px;height:9px;border-radius:50%;}
+.col-dot.bull{background:var(--bull);}.col-dot.bear{background:var(--bear);}
+.col-title{font-family:var(--mono);font-size:11px;letter-spacing:.08em;}
+.col-count{font-family:var(--mono);font-size:10px;color:var(--muted);}
+.col-signals{display:flex;flex-direction:column;gap:12px;}
+
+.signal-card{background:var(--bg2);border:1px solid var(--border);border-radius:12px;overflow:hidden;transition:all .2s;animation:fadeIn .3s ease;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.signal-card:hover{border-color:var(--border2);transform:translateY(-1px);box-shadow:0 6px 24px rgba(0,0,0,.4);}
+.signal-card.bull-card{border-left:3px solid var(--bull);}
+.signal-card.bear-card{border-left:3px solid var(--bear);}
+
+.quality-high{background:rgba(34,197,94,.12);color:#22c55e;border:1px solid rgba(34,197,94,.3);}
+.quality-med{background:rgba(245,158,11,.12);color:#f59e0b;border:1px solid rgba(245,158,11,.3);}
+.quality-low{background:rgba(239,68,68,.12);color:#ef4444;border:1px solid rgba(239,68,68,.3);}
+.quality-badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:4px;font-family:var(--mono);font-size:9px;letter-spacing:.06em;font-weight:700;}
+
+.card-header{display:flex;align-items:center;justify-content:space-between;padding:11px 14px 9px;border-bottom:1px solid var(--border);}
+.card-symbol{font-family:var(--mono);font-size:14px;font-weight:700;}
+.card-meta{display:flex;gap:6px;align-items:center;}
+.card-tf{font-family:var(--mono);font-size:9px;color:var(--cyan);background:rgba(6,182,212,.1);border:1px solid rgba(6,182,212,.2);padding:2px 6px;border-radius:3px;}
+.card-time{font-family:var(--mono);font-size:9px;color:var(--muted);}
+
+.mini-chart{padding:8px 14px 0;height:64px;}
+.mini-chart canvas{display:block;width:100%;height:56px;}
+
+.card-body{padding:10px 14px 12px;}
+.signal-type{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:4px;font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:.05em;margin-bottom:7px;}
+.signal-type.choch-bull,.signal-type.choch-bear{background:rgba(168,85,247,.15);color:var(--purple);}
+.signal-type.bos-bull{background:var(--bull-dim);color:var(--bull);}
+.signal-type.bos-bear{background:var(--bear-dim);color:var(--bear);}
+.signal-type.fvg-bull{background:rgba(6,182,212,.1);color:var(--cyan);}
+.signal-type.fvg-bear{background:rgba(245,158,11,.1);color:var(--warn);}
+.signal-type.ob-bull{background:var(--blue-dim);color:var(--blue);}
+.signal-type.ob-bear{background:rgba(239,68,68,.12);color:#f87171;}
+
+.signal-desc{font-size:11px;color:var(--muted);margin-bottom:10px;line-height:1.5;}
+.price-row{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px;margin-bottom:10px;}
+.price-item{display:flex;flex-direction:column;gap:1px;}
+.price-item-label{font-size:8px;color:var(--dim);text-transform:uppercase;font-family:var(--mono);letter-spacing:.07em;}
+.price-item-val{font-family:var(--mono);font-size:12px;}
+
+.conf-title{font-size:8px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;font-family:var(--mono);margin-bottom:5px;}
+.conf-tags{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px;}
+.conf-tag{font-size:9px;font-family:var(--mono);padding:2px 6px;border-radius:3px;border:1px solid var(--border2);color:var(--dim);letter-spacing:.03em;}
+.conf-tag.hit{border-color:var(--bull);color:var(--bull);background:rgba(34,197,94,.06);}
+
+.card-actions{display:flex;gap:7px;}
+.btn-trade{flex:1;padding:7px;border-radius:5px;font-family:var(--mono);font-size:10px;font-weight:700;cursor:pointer;border:none;letter-spacing:.05em;transition:all .15s;}
+.btn-trade.long{background:var(--bull);color:#000;}.btn-trade.long:hover{background:#16a34a;}
+.btn-trade.short{background:var(--bear);color:#fff;}.btn-trade.short:hover{background:#dc2626;}
+.btn-skip{padding:7px 12px;background:transparent;border:1px solid var(--border2);color:var(--muted);border-radius:5px;font-family:var(--mono);font-size:10px;cursor:pointer;transition:all .15s;}
+.btn-skip:hover{border-color:var(--bear);color:var(--bear);}
+
+.empty-col{text-align:center;padding:40px 16px;color:var(--muted);}
+.empty-icon{font-size:28px;margin-bottom:8px;opacity:.2;}
+.empty-text{font-family:var(--mono);font-size:11px;}
+
+.log-panel{margin-top:20px;background:var(--bg2);border:1px solid var(--border);border-radius:12px;overflow:hidden;}
+.log-header{padding:9px 14px;border-bottom:1px solid var(--border);font-family:var(--mono);font-size:10px;color:var(--muted);display:flex;justify-content:space-between;}
+.log-body{padding:10px 14px;max-height:120px;overflow-y:auto;}
+.log-line{font-family:var(--mono);font-size:10px;color:var(--muted);line-height:1.9;display:flex;gap:12px;}
+.log-time{color:var(--dim);min-width:66px;}
+.log-msg.ok{color:var(--bull);}.log-msg.warn{color:var(--warn);}.log-msg.info{color:var(--blue);}
+
+.toast{position:fixed;bottom:22px;right:22px;background:var(--bg3);border:1px solid var(--border2);border-radius:9px;padding:12px 16px;font-family:var(--mono);font-size:11px;z-index:100;animation:slideIn .3s ease;max-width:280px;}
+.toast.hidden{display:none;}
+@keyframes slideIn{from{transform:translateX(110%)}to{transform:translateX(0)}}
+
+::-webkit-scrollbar{width:3px;}::-webkit-scrollbar-track{background:var(--bg);}::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px;}
+@media(max-width:900px){.columns-wrap{grid-template-columns:1fr;}.stats-bar{grid-template-columns:repeat(3,1fr);}.tf-selector{display:none;}}
+</style>
+</head>
+<body>
+<div class="app">
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">S</div>
+    <div class="logo-text">SMC SCANNER <span>/ SCALPING DESK</span></div>
+  </div>
+  <div class="header-right">
+    <div class="live-badge"><div class="live-dot"></div>LIVE</div>
+    <button class="key-btn" onclick="changeKey()">⚙ API KEY</button>
+    <button class="scan-btn" id="scanBtn" onclick="runScan()">▶ ESCANEAR</button>
+  </div>
+</header>
+
+<div class="stats-bar">
+  <div class="stat-card"><div class="stat-label">Total señales</div><div class="stat-value blue" id="totalSignals">0</div></div>
+  <div class="stat-card"><div class="stat-label">Activos</div><div class="stat-value" id="assetsCount">7</div></div>
+  <div class="stat-card"><div class="stat-label">Alcistas</div><div class="stat-value bull" id="bullSignals">0</div></div>
+  <div class="stat-card"><div class="stat-label">Bajistas</div><div class="stat-value bear" id="bearSignals">0</div></div>
+  <div class="stat-card"><div class="stat-label">Estructura</div><div class="stat-value warn" id="structureSignals">0</div></div>
+  <div class="stat-card"><div class="stat-label">Calidad alta</div><div class="stat-value high" id="highQuality">0</div></div>
+  <div class="stat-card"><div class="stat-label">Calidad media</div><div class="stat-value med" id="medQuality">0</div></div>
+</div>
+
+<div class="filters">
+  <span class="filter-label">FILTRAR:</span>
+  <button class="filter-btn all active" onclick="setFilter('all',this)">TODOS</button>
+  <button class="filter-btn" onclick="setFilter('CHOCH',this)">CHOCH</button>
+  <button class="filter-btn" onclick="setFilter('BOS',this)">BOS</button>
+  <button class="filter-btn" onclick="setFilter('OB',this)">ORDER BLOCK</button>
+  <button class="filter-btn" onclick="setFilter('FVG',this)">FVG</button>
+  <button class="filter-btn" onclick="setFilter('HIGH',this)">⬤ ALTA CALIDAD</button>
+  <div class="tf-selector">
+    <button class="tf-btn active" onclick="setTF('M5',this)">M5</button>
+    <button class="tf-btn" onclick="setTF('M15',this)">M15</button>
+    <button class="tf-btn" onclick="setTF('M1',this)">M1</button>
+  </div>
+</div>
+
+<div class="columns-wrap">
+  <div>
+    <div class="col-header">
+      <div class="col-dot bull"></div>
+      <div class="col-title">ALCISTAS</div>
+      <div class="col-count" id="colBullCount">0 señales</div>
+    </div>
+    <div class="col-signals" id="bullGrid">
+      <div class="empty-col"><div class="empty-icon">▲</div><div class="empty-text">Presioná ESCANEAR</div></div>
+    </div>
+  </div>
+  <div>
+    <div class="col-header">
+      <div class="col-dot bear"></div>
+      <div class="col-title">BAJISTAS</div>
+      <div class="col-count" id="colBearCount">0 señales</div>
+    </div>
+    <div class="col-signals" id="bearGrid">
+      <div class="empty-col"><div class="empty-icon">▼</div><div class="empty-text">Presioná ESCANEAR</div></div>
+    </div>
+  </div>
+</div>
+
+<div class="log-panel">
+  <div class="log-header"><span>REGISTRO DE ACTIVIDAD</span><span id="logTime">—</span></div>
+  <div class="log-body" id="logBody">
+    <div class="log-line"><span class="log-time">--:--:--</span><span class="log-msg info">Sistema listo.</span></div>
+  </div>
+</div>
+</div>
+<div class="toast hidden" id="toast"></div>
+
+<script>
+const ASSET_MAP={'EUR/USD':'EUR/USD','GBP/USD':'GBP/USD','USD/JPY':'USD/JPY','USD/CHF':'USD/CHF','AUD/USD':'AUD/USD','USD/CAD':'USD/CAD','NZD/USD':'NZD/USD'};
+const ASSETS=Object.keys(ASSET_MAP);
+const TF_MAP={'M1':'1min','M5':'5min','M15':'15min'};
+let allSignals=[],currentFilter='all',currentTF='M5',skipped=new Set(),apiKey=localStorage.getItem('td_apikey')||'';
+
+window.addEventListener('DOMContentLoaded',()=>{if(!apiKey)showKeyModal();else addLog('API key cargada.','ok');});
+
+function showKeyModal(){
+  document.getElementById('keyModal')?.remove();
+  const o=document.createElement('div');o.id='keyModal';
+  o.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;z-index:999;';
+  o.innerHTML=`<div style="background:#111318;border:1px solid #2a3142;border-radius:14px;padding:28px;width:400px;max-width:92vw;">
+    <div style="font-family:'Space Mono',monospace;font-size:12px;color:#3b82f6;margin-bottom:6px;">CONFIGURACIÓN</div>
+    <div style="font-size:17px;font-weight:500;margin-bottom:6px;">Twelve Data API Key</div>
+    <div style="font-size:11px;color:#64748b;margin-bottom:18px;line-height:1.6;">Tu key se guarda <strong style="color:#e2e8f0">solo en tu navegador</strong>. Nunca sale de tu computadora.</div>
+    <input id="keyInput" type="password" placeholder="Pegá tu API key aquí..."
+      style="width:100%;background:#0a0c0f;border:1px solid #2a3142;border-radius:7px;padding:9px 12px;color:#e2e8f0;font-family:'Space Mono',monospace;font-size:12px;outline:none;margin-bottom:10px;"
+      onkeydown="if(event.key==='Enter')saveKey()"/>
+    <div style="display:flex;gap:8px;">
+      <button onclick="saveKey()" style="flex:1;background:#3b82f6;color:#fff;border:none;padding:9px;border-radius:6px;font-family:'Space Mono',monospace;font-size:12px;cursor:pointer;">GUARDAR Y CONECTAR</button>
+      <button onclick="useDemoMode()" style="padding:9px 12px;background:transparent;border:1px solid #2a3142;color:#64748b;border-radius:6px;font-family:'Space Mono',monospace;font-size:11px;cursor:pointer;">DEMO</button>
+    </div>
+    <div id="keyError" style="color:#ef4444;font-size:10px;margin-top:8px;font-family:'Space Mono',monospace;display:none;"></div>
+  </div>`;
+  document.body.appendChild(o);
+  setTimeout(()=>document.getElementById('keyInput')?.focus(),100);
+}
+function saveKey(){
+  const v=document.getElementById('keyInput').value.trim();
+  if(v.length<8){const e=document.getElementById('keyError');e.style.display='block';e.textContent='Key demasiado corta — verificá que la copiaste completa.';return;}
+  apiKey=v;localStorage.setItem('td_apikey',apiKey);
+  document.getElementById('keyModal')?.remove();
+  addLog('API key guardada. Conectado a Twelve Data.','ok');showToast('✓ API key guardada');
+}
+function useDemoMode(){apiKey='DEMO';document.getElementById('keyModal')?.remove();addLog('Modo demo activo.','warn');}
+function changeKey(){apiKey='';localStorage.removeItem('td_apikey');showKeyModal();}
+
+async function fetchCandles(symbol,interval,size=60){
+  const sym=ASSET_MAP[symbol]||symbol;
+  const url=`https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(sym)}&interval=${interval}&outputsize=${size}&apikey=${apiKey}`;
+  const res=await fetch(url);const data=await res.json();
+  if(data.status==='error'||!data.values)throw new Error(data.message||'Sin datos');
+  return data.values.reverse().map(v=>({o:+v.open,h:+v.high,l:+v.low,c:+v.close}));
+}
+
+function buildDemoCandles(symbol){
+  const bases={'EUR/USD':1.0850,'GBP/USD':1.2650,'USD/JPY':149.50,'USD/CHF':0.8950,'AUD/USD':0.6450,'USD/CAD':1.3650,'NZD/USD':0.5950};
+  const base=bases[symbol]||1.0;
+  const v=base*0.0008; // volatilidad por vela
+  const candles=[];
+  let p=base;
+
+  // Fase 1: 20 velas de consolidación (rango estrecho)
+  for(let i=0;i<20;i++){
+    const o=p, c=o+(Math.random()-.5)*v;
+    const h=Math.max(o,c)+Math.random()*v*.5;
+    const l=Math.min(o,c)-Math.random()*v*.5;
+    candles.push({o,h,l,c}); p=c;
+  }
+
+  // Fase 2: vela bajista (OB potencial)
+  const obOpen=p, obClose=p-v*2;
+  candles.push({o:obOpen,h:obOpen+v*.3,l:obClose-v*.2,c:obClose});
+  p=obClose;
+
+  // Fase 3: FVG — vela alcista fuerte que deja gap
+  const gap=v*1.2;
+  const impulseOpen=p+gap; // gap respecto al high anterior
+  const impulseClose=impulseOpen+v*3;
+  candles.push({o:impulseOpen,h:impulseClose+v*.4,l:impulseOpen-v*.1,c:impulseClose});
+  p=impulseClose;
+
+  // Fase 4: 15 velas de continuación (precio no vuelve al OB)
+  for(let i=0;i<15;i++){
+    const o=p, c=o+(Math.random()*.6-.2)*v;
+    const h=Math.max(o,c)+Math.random()*v*.4;
+    const l=Math.min(o,c)-Math.random()*v*.3;
+    candles.push({o,h,l,c}); p=c;
+  }
+
+  // Fase 5: vela final rompe swing high (BOS)
+  const bosClose=Math.max(...candles.map(c=>c.h))+v*0.5;
+  candles.push({o:p,h:bosClose+v*.2,l:p-v*.1,c:bosClose});
+
+  return candles;
+}
+
+function getSwings(candles,lb=10){
+  const n=candles.length;let sh=-Infinity,sl=Infinity,shI=0,slI=0;
+  for(let i=n-lb-1;i<n-1;i++){if(candles[i].h>sh){sh=candles[i].h;shI=i;}if(candles[i].l<sl){sl=candles[i].l;slI=i;}}
+  let nextSH=-Infinity,nextSL=Infinity;
+  for(let i=Math.max(0,n-lb-20);i<n-lb-1;i++){if(candles[i].h>nextSH)nextSH=candles[i].h;if(candles[i].l<nextSL)nextSL=candles[i].l;}
+  return{sh,sl,shI,slI,nextSH,nextSL};
+}
+function calcATR(candles,p=14){const n=candles.length;let s=0;for(let i=n-p;i<n-1;i++)s+=candles[i].h-candles[i].l;return s/p;}
+function isFreshOB(candles,obH,obL,fromIdx){for(let i=fromIdx+1;i<candles.length;i++)if(candles[i].l<=obH&&candles[i].h>=obL)return false;return true;}
+function fvgOverlapsOB(fH,fL,obH,obL){return fL<obH&&fH>obL;}
+function qualityLabel(s){if(s>=75)return{label:'ALTA',cls:'quality-high',dot:'⬤'};if(s>=50)return{label:'MEDIA',cls:'quality-med',dot:'◉'};return{label:'BAJA',cls:'quality-low',dot:'○'};}
+function isActiveSession(){const h=new Date().getUTCHours();return(h>=7&&h<=16)||(h>=13&&h<=21);}
+function isPsychLevel(p){const m=Math.pow(10,Math.floor(Math.log10(p))-1);return Math.abs(p%m)<m*.1;}
+
+const TYPES={
+  'choch-bull':{key:'choch-bull',label:'CHOCH ▲',desc:'Cambio de carácter alcista — posible reversión al alza.',dir:'bull',cat:'CHOCH'},
+  'choch-bear':{key:'choch-bear',label:'CHOCH ▼',desc:'Cambio de carácter bajista — posible reversión a la baja.',dir:'bear',cat:'CHOCH'},
+  'bos-bull':{key:'bos-bull',label:'BOS ▲',desc:'Ruptura de estructura alcista. Continuación al alza esperada.',dir:'bull',cat:'BOS'},
+  'bos-bear':{key:'bos-bear',label:'BOS ▼',desc:'Ruptura de estructura bajista. Continuación a la baja esperada.',dir:'bear',cat:'BOS'},
+  'fvg-bull':{key:'fvg-bull',label:'FVG ▲',desc:'Fair Value Gap alcista con confluencia OB — zona compradora.',dir:'bull',cat:'FVG'},
+  'fvg-bear':{key:'fvg-bear',label:'FVG ▼',desc:'Fair Value Gap bajista con confluencia OB — zona vendedora.',dir:'bear',cat:'FVG'},
+  'ob-bull':{key:'ob-bull',label:'OB BULL',desc:'Order Block alcista fresco — sin mitigación previa.',dir:'bull',cat:'OB'},
+  'ob-bear':{key:'ob-bear',label:'OB BEAR',desc:'Order Block bajista fresco — sin mitigación previa.',dir:'bear',cat:'OB'},
+};
+
+function detectSignals(candles,symbol,tf){
+  const signals=[];const n=candles.length;if(n<25)return signals;
+  const last=candles[n-1],prev=candles[n-2],prev2=candles[n-3];
+  const{sh,sl,nextSH,nextSL}=getSwings(candles);
+  const at=calcATR(candles);
+  const dec=last.c<10?4:last.c<1000?2:0;
+  const fmt=v=>v.toFixed(dec);
+
+  const addSig=(typeKey,entry,slP,tpP,extras=[])=>{
+    const type=TYPES[typeKey];
+    const rr=Math.abs(tpP-entry)/Math.abs(slP-entry);
+    const confs=[
+      {label:'Estructura HTF',hit:Math.abs(last.c-sh)<at||Math.abs(last.c-sl)<at},
+      {label:'OB confluente',hit:extras.includes('ob')},
+      {label:'FVG confluente',hit:extras.includes('fvg')},
+      {label:'Sesión activa',hit:isActiveSession()},
+      {label:'Nivel psicológico',hit:isPsychLevel(entry)},
+      {label:'OB fresco',hit:extras.includes('fresh')},
+      {label:'R:R ≥ 2',hit:rr>=2},
+    ];
+    const hitCount=confs.filter(c=>c.hit).length;
+    const score=Math.min(95,Math.round(38+hitCount*9+(rr>=2?8:0)+(rr>=3?6:0)));
+    signals.push({
+      id:Date.now()+Math.random(),asset:symbol,type,tf,
+      price:{entry:fmt(entry),sl:fmt(slP),tp:fmt(tpP)},
+      rr:rr.toFixed(1),score,confs,quality:qualityLabel(score),
+      candles:candles.slice(-20),time:now(),
+    });
+  };
+
+  // BOS: ruptura en vela actual o en las últimas 3 velas
+  const recentSlice=candles.slice(-5);
+  let bosBullRecent=false,bosBearRecent=false;
+  for(let i=1;i<recentSlice.length;i++){
+    if(recentSlice[i].c>sh&&recentSlice[i-1].c<=sh)bosBullRecent=true;
+    if(recentSlice[i].c<sl&&recentSlice[i-1].c>=sl)bosBearRecent=true;
+  }
+  if(bosBullRecent)addSig('bos-bull',last.c,sl,nextSH>-Infinity?nextSH:last.c+at*3);
+  if(bosBearRecent)addSig('bos-bear',last.c,sh,nextSL<Infinity?nextSL:last.c-at*3);
+
+  // OB alcista fresco — umbral 0.6× ATR
+  const bullImp=(last.c-last.o)>at*0.6&&last.c>last.o;
+  if(bullImp&&prev.c<prev.o){
+    const obH=Math.max(prev.o,prev.c),obL=Math.min(prev.o,prev.c);
+    if(isFreshOB(candles,obH,obL,n-2))
+      addSig('ob-bull',last.c,sl,nextSH>-Infinity?nextSH:last.c+at*3,['ob','fresh']);
+  }
+
+  // OB bajista fresco — umbral 0.6× ATR
+  const bearImp=(last.o-last.c)>at*0.6&&last.c<last.o;
+  if(bearImp&&prev.c>prev.o){
+    const obH=Math.max(prev.o,prev.c),obL=Math.min(prev.o,prev.c);
+    if(isFreshOB(candles,obH,obL,n-2))
+      addSig('ob-bear',last.c,sh,nextSL<Infinity?nextSL:last.c-at*3,['ob','fresh']);
+  }
+
+  // FVG alcista + OB confluente — umbral mínimo 0.05× ATR
+  const fBH=last.l,fBL=prev2.h;
+  if(fBH>fBL&&(fBH-fBL)>at*.05){
+    let hasOB=false;
+    for(let i=Math.max(0,n-20);i<n-3;i++){
+      if(candles[i].c<candles[i].o){
+        const oH=Math.max(candles[i].o,candles[i].c),oL=Math.min(candles[i].o,candles[i].c);
+        if(isFreshOB(candles,oH,oL,i)&&fvgOverlapsOB(fBH,fBL,oH,oL)){hasOB=true;break;}
+      }
+    }
+    if(hasOB)addSig('fvg-bull',prev.c,sl,nextSH>-Infinity?nextSH:prev.c+at*3,['ob','fvg','fresh']);
+  }
+
+  // FVG bajista + OB confluente
+  const fBeH=prev2.l,fBeL=last.h;
+  if(fBeH>fBeL&&(fBeH-fBeL)>at*.05){
+    let hasOB=false;
+    for(let i=Math.max(0,n-20);i<n-3;i++){
+      if(candles[i].c>candles[i].o){
+        const oH=Math.max(candles[i].o,candles[i].c),oL=Math.min(candles[i].o,candles[i].c);
+        if(isFreshOB(candles,oH,oL,i)&&fvgOverlapsOB(fBeH,fBeL,oH,oL)){hasOB=true;break;}
+      }
+    }
+    if(hasOB)addSig('fvg-bear',prev.c,sh,nextSL<Infinity?nextSL:prev.c-at*3,['ob','fvg','fresh']);
+  }
+
+  return signals;
+}
+
+function drawMiniChart(canvas,candles,dir){
+  if(!canvas)return;
+  const ctx=canvas.getContext('2d');
+  const W=canvas.parentElement.offsetWidth-28||260,H=52;
+  canvas.width=W;canvas.height=H;ctx.clearRect(0,0,W,H);
+  const n=candles.length;if(!n)return;
+  const maxH=Math.max(...candles.map(c=>c.h)),minL=Math.min(...candles.map(c=>c.l));
+  const range=maxH-minL||1;
+  const cw=Math.max(2,Math.floor(W/n)-1);
+  const py=v=>H-((v-minL)/range*H*.88+H*.06);
+  candles.forEach((c,i)=>{
+    const x=i*(cw+1),isBull=c.c>=c.o,col=isBull?'#22c55e':'#ef4444';
+    ctx.beginPath();ctx.strokeStyle=col+'66';ctx.lineWidth=.8;
+    ctx.moveTo(x+cw/2,py(c.h));ctx.lineTo(x+cw/2,py(c.l));ctx.stroke();
+    const yO=py(c.o),yC=py(c.c);
+    ctx.fillStyle=isBull?'#22c55e33':'#ef444433';
+    ctx.fillRect(x,Math.min(yO,yC),cw,Math.max(1,Math.abs(yO-yC)));
+    ctx.strokeStyle=col;ctx.lineWidth=.5;
+    ctx.strokeRect(x,Math.min(yO,yC),cw,Math.max(1,Math.abs(yO-yC)));
+  });
+  ctx.setLineDash([2,3]);ctx.lineWidth=.7;
+  ctx.strokeStyle='#ef4444aa';
+  const slY=dir==='bull'?py(minL):py(maxH);
+  ctx.beginPath();ctx.moveTo(0,slY);ctx.lineTo(W,slY);ctx.stroke();
+  ctx.strokeStyle='#22c55eaa';
+  const tpY=dir==='bull'?py(maxH):py(minL);
+  ctx.beginPath();ctx.moveTo(0,tpY);ctx.lineTo(W,tpY);ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function renderCard(sig){
+  const t=sig.type,isBull=t.dir==='bull';
+  const card=document.createElement('div');
+  card.className=`signal-card ${isBull?'bull-card':'bear-card'}`;
+  card.id=`card-${sig.id}`;
+  const q=sig.quality;
+  const confHTML=sig.confs.map(c=>`<span class="conf-tag ${c.hit?'hit':''}">${c.label}</span>`).join('');
+  card.innerHTML=`
+    <div class="card-header">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <div class="card-symbol">${sig.asset}</div>
+        <span class="quality-badge ${q.cls}">${q.dot} ${q.label}</span>
+      </div>
+      <div class="card-meta">
+        <div class="card-tf">${sig.tf}</div>
+        <div class="card-time">${sig.time}</div>
+      </div>
+    </div>
+    <div class="mini-chart"><canvas id="chart-${sig.id}"></canvas></div>
+    <div class="card-body">
+      <div class="signal-type ${t.key}">${t.label}</div>
+      <div class="signal-desc">${t.desc}</div>
+      <div class="price-row">
+        <div class="price-item"><div class="price-item-label">Entrada</div><div class="price-item-val">${sig.price.entry}</div></div>
+        <div class="price-item"><div class="price-item-label">Stop Loss</div><div class="price-item-val" style="color:var(--bear)">${sig.price.sl}</div></div>
+        <div class="price-item"><div class="price-item-label">Take Profit</div><div class="price-item-val" style="color:var(--bull)">${sig.price.tp}</div></div>
+        <div class="price-item"><div class="price-item-label">R:R</div><div class="price-item-val" style="color:var(--cyan)">${sig.rr}:1</div></div>
+      </div>
+      <div class="conf-title">Confluencias</div>
+      <div class="conf-tags">${confHTML}</div>
+      <div class="card-actions">
+        <button class="btn-trade ${isBull?'long':'short'}" onclick="tradeSignal(${sig.id},'${isBull?'LONG':'SHORT'}','${sig.asset}')">
+          ${isBull?'▲ OPERAR LONG':'▼ OPERAR SHORT'}
+        </button>
+        <button class="btn-skip" onclick="skipSignal(${sig.id})">SALTAR</button>
+      </div>
+    </div>`;
+  return card;
+}
+
+function renderSignals(){
+  const bullGrid=document.getElementById('bullGrid');
+  const bearGrid=document.getElementById('bearGrid');
+  bullGrid.innerHTML='';bearGrid.innerHTML='';
+  const filtered=allSignals.filter(s=>{
+    if(skipped.has(s.id))return false;
+    if(currentFilter==='HIGH'&&s.score<75)return false;
+    if(currentFilter!=='all'&&currentFilter!=='HIGH'&&s.type.cat!==currentFilter)return false;
+    return true;
+  });
+  const bulls=filtered.filter(s=>s.type.dir==='bull').sort((a,b)=>b.score-a.score);
+  const bears=filtered.filter(s=>s.type.dir==='bear').sort((a,b)=>b.score-a.score);
+  if(!bulls.length)bullGrid.innerHTML='<div class="empty-col"><div class="empty-icon">▲</div><div class="empty-text">Sin señales alcistas</div></div>';
+  else bulls.forEach(s=>bullGrid.appendChild(renderCard(s)));
+  if(!bears.length)bearGrid.innerHTML='<div class="empty-col"><div class="empty-icon">▼</div><div class="empty-text">Sin señales bajistas</div></div>';
+  else bears.forEach(s=>bearGrid.appendChild(renderCard(s)));
+  document.getElementById('colBullCount').textContent=`${bulls.length} señal${bulls.length!==1?'es':''}`;
+  document.getElementById('colBearCount').textContent=`${bears.length} señal${bears.length!==1?'es':''}`;
+  updateStats(filtered.length,bulls.length,bears.length,
+    filtered.filter(s=>['BOS','CHOCH'].includes(s.type.cat)).length,
+    filtered.filter(s=>s.score>=75).length,
+    filtered.filter(s=>s.score>=50&&s.score<75).length);
+  requestAnimationFrame(()=>{
+    filtered.forEach(s=>{
+      const c=document.getElementById(`chart-${s.id}`);
+      if(c&&s.candles)drawMiniChart(c,s.candles,s.type.dir);
+    });
+  });
+}
+
+function updateStats(total,bull,bear,struct,high,med){
+  document.getElementById('totalSignals').textContent=total;
+  document.getElementById('bullSignals').textContent=bull;
+  document.getElementById('bearSignals').textContent=bear;
+  document.getElementById('structureSignals').textContent=struct;
+  document.getElementById('highQuality').textContent=high;
+  document.getElementById('medQuality').textContent=med;
+}
+
+async function runScan(){
+  const btn=document.getElementById('scanBtn');
+  btn.disabled=true;btn.textContent='⟳ ESCANEANDO...';btn.classList.add('scanning');
+  skipped.clear();allSignals=[];
+  const interval=TF_MAP[currentTF]||'5min';
+  addLog(`Escaneo — ${ASSETS.length} activos · ${currentTF} · OB frescos + FVG/OB`,'info');
+  for(const symbol of ASSETS){
+    try{
+      addLog(`Analizando ${symbol}...`,'info');
+      let candles;
+      if(apiKey==='DEMO'){candles=buildDemoCandles(symbol);await sleep(90);}
+      else{candles=await fetchCandles(symbol,interval,60);await sleep(8000);}
+      const sigs=detectSignals(candles,symbol,currentTF);
+      if(sigs.length){
+        allSignals.push(...sigs);
+        addLog(`✓ ${symbol} — ${sigs.map(s=>s.type.label+' ['+s.quality.label+']').join(', ')}`,'ok');
+      }else{
+        const n=candles.length;
+        const last=candles[n-1],prev=candles[n-2];
+        const{sh,sl}=getSwings(candles);
+        const at=calcATR(candles);
+        const dec=last.c<10?4:last.c<1000?2:0;
+        const fmt=v=>v.toFixed(dec);
+        const impulseUp=((last.c-last.o)/at).toFixed(2);
+        const impulseDn=((last.o-last.c)/at).toFixed(2);
+        const bosUp=last.c>sh,bosDn=last.c<sl;
+        addLog(`${symbol} · close=${fmt(last.c)} SH=${fmt(sh)} SL=${fmt(sl)} ATR=${fmt(at)}`,'warn');
+        addLog(`  └ BOS↑:${bosUp} BOS↓:${bosDn} ImpUp:${impulseUp}×ATR ImpDn:${impulseDn}×ATR`,'warn');
+      }
+    }catch(err){addLog(`✗ ${symbol} — ${err.message}`,'warn');}
+  }
+  renderSignals();
+  const found=allSignals.length;
+  addLog(`Completado — ${found} señal(es) · Alta calidad: ${allSignals.filter(s=>s.score>=75).length}`,found?'ok':'info');
+  showToast(found?`${found} señales · ${allSignals.filter(s=>s.score>=75).length} alta calidad`:'Sin señales en este momento');
+  btn.disabled=false;btn.textContent='▶ ESCANEAR';btn.classList.remove('scanning');
+}
+
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function now(){return new Date().toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});}
+function addLog(msg,type='info'){
+  const body=document.getElementById('logBody');
+  const line=document.createElement('div');line.className='log-line';
+  line.innerHTML=`<span class="log-time">${now()}</span><span class="log-msg ${type}">${msg}</span>`;
+  body.insertBefore(line,body.firstChild);
+  document.getElementById('logTime').textContent=now();
+  while(body.children.length>30)body.removeChild(body.lastChild);
+}
+function tradeSignal(id,dir,asset){
+  showToast(`📌 ${dir} en ${asset} marcado`);addLog(`Operación: ${dir} ${asset}`,'ok');
+  const card=document.getElementById(`card-${id}`);
+  if(card){card.style.opacity='.35';card.style.pointerEvents='none';setTimeout(()=>{skipped.add(id);renderSignals();},700);}
+}
+function skipSignal(id){
+  skipped.add(id);const s=allSignals.find(x=>x.id===id);
+  if(s)addLog(`Saltada: ${s.asset} ${s.type.label}`,'warn');renderSignals();
+}
+function setFilter(f,el){currentFilter=f;document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));el.classList.add('active');renderSignals();}
+function setTF(tf,el){currentTF=tf;document.querySelectorAll('.tf-btn').forEach(b=>b.classList.remove('active'));el.classList.add('active');}
+function showToast(msg){
+  const t=document.getElementById('toast');t.textContent=msg;t.classList.remove('hidden');
+  clearTimeout(window._tt);window._tt=setTimeout(()=>t.classList.add('hidden'),3200);
+}
+</script>
+</body>
+</html>
